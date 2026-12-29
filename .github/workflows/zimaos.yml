@@ -19,35 +19,24 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           df -h /
 
-      
       - name: Start Tailscale di Host Runner
         run: |
-
-          # Install & nyalakan Tailscale di host runner
           TS_URL="https://tailscale.com"
           curl -fsSL "${TS_URL}/install.sh" | sh
-          sudo tailscaled --tun=userspace-networking --socks5-server=localhost:1055 &
+          sudo tailscaled > /tmp/tailscaled.log 2>&1 &
           sleep 3
           echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
           sudo tailscale up --ssh --hostname=zima
 
-      - name: Jalankan VM dari ISO Custom (Auto-Detect KVM)
-        run: |
-          mkdir -p "${PWD}/vm-storage"
-          if [ -e /dev/kvm ]; then
-            sudo chmod 666 /dev/kvm
-            KVM_FLAGS="--device=/dev/kvm"
-            echo "KVM Tersedia!"
-          else
-            KVM_FLAGS="-e KVM=N"
-            echo "KVM Tidak Tersedia, beralih ke emulasi CPU..."
-          fi
-          
-
       - name: Jalankan ZimaOS Container (dockurr/zima)
         run: |
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm
+
+          sudo docker rm -f zima 2>/dev/null || true
           sudo docker run -d \
             --name zima \
+            --dns 1.1.1.1 \
+            --dns 8.8.8.8 \
             -p 8080:80 \
             -p 8006:8006 \
             --device=/dev/kvm \
@@ -59,17 +48,12 @@ jobs:
             -v "${PWD}/zima:/storage" \
             --stop-timeout 120 \
             docker.io/dockurr/zima
- 
 
-          # Teruskan port 8080 (ZimaOS) & 8006 (Konsol Booting) via Tailscale Serve
-          sudo tailscale serve --bg --tcp=8080 tcp://127.0.0.1:8080
-          sudo tailscale serve --bg --tcp=8006 tcp://127.0.0.1:8006
-          
           TS_IP=$(tailscale ip -4)
           echo "=========================================================="
           echo "ZIMAOS SEDANG MENYIAPKAN SISTEM (~2-3 MENIT)!"
-          echo "Dashboard Web ZimaOS : http://${TS_IP}:8080"
           echo "Layar Konsol Booting : http://${TS_IP}:8006"
+          echo "Dashboard Web ZimaOS : http://${TS_IP}:8080"
           echo "=========================================================="
 
       - name: Keep-Alive
@@ -77,8 +61,8 @@ jobs:
           MAX_MIN="${{ github.event.inputs.duration_minutes }}"
           i=1
           while [ "$i" -le "$MAX_MIN" ]; do
-            if [ -f "$HOME/shutdown.txt" ] || [ -f "/tmp/shutdown.txt" ]; then
-              echo "Menghentikan runner..."
+            if [ -f "$HOME/shutdown.txt" ] || [ -f "/tmp/shutdown.txt" ] || sudo test -f /root/shutdown.txt; then
+              echo "File shutdown.txt ditemukan. Menghentikan runner..."
               sudo tailscale down 2>/dev/null || true
               sudo tailscale logout 2>/dev/null || true
               break
