@@ -35,7 +35,7 @@ jobs:
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq && apt-get install -y -qq curl ca-certificates sudo chromium htop nano
 
-            # 1. Buat user lorduser lengkap dengan home & password (wajib untuk login remote desktop)
+            # 1. Buat user lorduser lengkap dengan home & password
             useradd -m -s /bin/bash -G sudo lorduser
             echo "lorduser:${{ github.event.inputs.user_password }}" | chpasswd
 
@@ -43,7 +43,7 @@ jobs:
             mkdir -p /etc/chromium.d
             echo "export CHROMIUM_FLAGS=\"\$CHROMIUM_FLAGS --no-sandbox --disable-dev-shm-usage\"" > /etc/chromium.d/default-flags
 
-            # 3. Install LordOS sesuai perintah kamu
+            # 3. Install LordOS resmi
             LORD_URL="https://lordos.org"
             curl -fsSL "${LORD_URL}/install.sh" | sh -s -- --remote-desktop --no-extras --user lorduser --yes
 
@@ -54,11 +54,16 @@ jobs:
 
       - name: Nyalakan Tailscale & Tampilkan Info Login
         run: |
-          docker exec -d lordos tailscaled --tun=userspace-networking
+          # Jalankan tailscaled dengan TUN asli (tanpa userspace-networking)
+          docker exec -d lordos tailscaled
           sleep 3
 
           echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
           docker exec lordos tailscale up --ssh --hostname=lordos
+
+          # Restart lordos agar mendeteksi antarmuka jaringan tailscale0 yang baru aktif
+          docker exec lordos systemctl restart lordos
+          sleep 2
 
           TS_IP=$(docker exec lordos tailscale ip -4)
           echo "=========================================================="
