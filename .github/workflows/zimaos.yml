@@ -1,0 +1,67 @@
+name: ZimaOS on Runner (Docker KVM)
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: 'Durasi aktif maksimal (menit, maks 355)'
+        required: true
+        default: '355'
+
+jobs:
+  run-zimaos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Siapkan KVM & Tailscale di Host Runner
+        run: |
+          sudo chmod 666 /dev/kvm
+
+          # Install & nyalakan Tailscale di host runner
+          TS_URL="https://tailscale.com"
+          curl -fsSL "${TS_URL}/install.sh" | sh
+          sudo tailscaled > /tmp/tailscaled.log 2>&1 &
+          sleep 3
+          echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
+          sudo tailscale up --ssh --hostname=zimaos-runner
+
+      - name: Jalankan ZimaOS Container (dockurr/zima)
+        run: |
+          mkdir -p ~/zima-storage
+
+          # Jalankan ZimaOS dengan 8 GB RAM, 4 CPU, & disk 32 GB
+          docker run -d --name zimaos \
+            --device=/dev/kvm \
+            --device=/dev/net/tun \
+            --cap-add NET_ADMIN \
+            -e RAM_SIZE="8G" \
+            -e CPU_CORES="4" \
+            -e DISK_SIZE="32G" \
+            -p 8080:80 \
+            -p 8006:8006 \
+            -v "$HOME/zima-storage:/storage" \
+            dockurr/zima
+
+          TS_IP=$(tailscale ip -4)
+          echo "=========================================================="
+          echo "ZIMAOS SEDANG MENYIAPKAN SISTEM (~2-3 MENIT)!"
+          echo "Dashboard Web ZimaOS : http://${TS_IP}:8080"
+          echo "Layar Konsol Booting : http://${TS_IP}:8006"
+          echo "=========================================================="
+
+      - name: Keep-Alive
+        run: |
+          MAX_MIN="${{ github.event.inputs.duration_minutes }}"
+          i=1
+          while [ "$i" -le "$MAX_MIN" ]; do
+            if [ -f "$HOME/shutdown.txt" ] || [ -f "/tmp/shutdown.txt" ]; then
+              echo "Menghentikan runner..."
+              sudo tailscale down 2>/dev/null || true
+              sudo tailscale logout 2>/dev/null || true
+              break
+            fi
+            echo "[$i/$MAX_MIN] ZimaOS running... (Ketik: touch ~/shutdown.txt di SSH runner untuk berhenti)"
+            sleep 60
+            i=$((i + 1))
+          done
