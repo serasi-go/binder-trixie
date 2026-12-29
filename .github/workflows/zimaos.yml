@@ -24,7 +24,7 @@ jobs:
           sudo tailscaled > /tmp/tailscaled.log 2>&1 &
           sleep 3
           echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
-          sudo tailscale up --ssh --hostname=zimaos-runner
+          sudo tailscale up --ssh --hostname=zima
 
       - name: Jalankan ZimaOS Container (dockurr/zima)
         run: |
