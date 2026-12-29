@@ -33,9 +33,7 @@ jobs:
           [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm
 
           sudo docker rm -f zima 2>/dev/null || true
-          sudo docker rm -f zima && \
-          sudo rm -rf "${PWD}/zima" && \         
-
+          
           sudo docker run -d \
             --name zima \
             -p 8080:80 \
