@@ -9,15 +9,16 @@ ENV DEBIAN_FRONTEND=noninteractive
 # 1. Buat user jovyan (Wajib untuk MyBinder)
 RUN useradd --create-home --shell /bin/bash --uid ${NB_UID} ${NB_USER}
 
-# 2. Install paket dasar, Desktop Xfce, VNC, Browser Falkon, Node.js, & Python
+# 2. Install paket dasar, Desktop Xfce, VNC, Browser Falkon, htop, nano, Node.js, & Python
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl gnupg dbus-x11 falkon nodejs npm \
+    ca-certificates curl gnupg dbus-x11 falkon htop nano nodejs npm \
     python3 python3-pip python3-venv \
     tigervnc-standalone-server xfce4 xfce4-terminal && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # 3. Install Tailscale resmi (berjalan sebagai root saat build)
-RUN curl -fsSL https://tailscale.com/install.sh | sh  && \
+# Catatan: Pastikan URL di bawah berakhiran /install.sh
+RUN TS_URL="https://tailscale.com" && curl -fsSL "${TS_URL}/install.sh" | sh && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # 4. Install JupyterLab & ekstensi Desktop/Server Proxy
