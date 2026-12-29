@@ -16,9 +16,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tigervnc-standalone-server xfce4 xfce4-terminal && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# 3. Install Node.js v22 LTS resmi secara langsung (menghindari 600+ paket pecahan npm di Debian)
-RUN NODE_URL="https://nodejs.org" && \
-    curl -fsSL "${NODE_URL}/node-v22.14.0-linux-x64.tar.xz" | tar -xJ -C /usr/local --strip-components=1
+ # 3. Salin Node.js v22 & npm langsung dari Docker Official Image (Bebas URL & bebas error dpkg)
+COPY --from=node:22-bookworm-slim /usr/local/bin/ /usr/local/bin/
+COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules/ /usr/local/lib/node_modules/
 
 # 4. Install Tailscale resmi (berjalan sebagai root saat build)
 RUN TS_URL="https://tailscale.com" && curl -fsSL "${TS_URL}/install.sh" | sh && \
