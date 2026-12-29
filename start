@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# 1. Jalankan server Express di latar belakang
+node index.js &
+
+# 2. Jalankan daemon Tailscale mode userspace (tanpa sudo)
+mkdir -p "$HOME/.tailscale"
+tailscaled --tun=userspace-networking \
+  --statedir="$HOME/.tailscale" \
+  --socket="$HOME/.tailscale/tailscaled.sock" > "$HOME/.tailscale/tailscaled.log" 2>&1 &
+
+exec "$@"
