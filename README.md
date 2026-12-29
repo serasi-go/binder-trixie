@@ -16,3 +16,10 @@ Use code with caution.
 (Alias --socket sudah otomatis terpasang di .bashrc, jadi kamu cukup mengetik tailscale up dan tailscale status).
 Kalau kamu mau tahu cara mengecek versi OS (cat /etc/os-release) setelah masuk ke terminal untuk memastikan sudah berjalan di Debian 13 (Trixie), atau ada paket Debian tambahan yang ingin dimasukkan ke Dockerfile, beri tahu saja!
 
+
+ 
+
+Buka Terminal Emulator di dalam Xfce, lalu tempel 1 baris ini untuk pasang & langsung buka Firefox tanpa sudo:
+bash
+micromamba create -y -n browser -c conda-forge firefox && ~/mamba/envs/browser/bin/firefo
+
