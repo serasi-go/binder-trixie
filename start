@@ -9,9 +9,9 @@ tailscaled --tun=userspace-networking \
   --statedir="$HOME/.tailscale" \
   --socket="$HOME/.tailscale/tailscaled.sock" > "$HOME/.tailscale/tailscaled.log" 2>&1 &
 
-# 3. Tandai shortcut Chromium di Desktop agar langsung terbuka saat diklik
-if [ -f "$HOME/Desktop/chromium.desktop" ]; then
-  dbus-launch gio set -t string "$HOME/Desktop/chromium.desktop" metadata::xfce-exe-checksum "$(sha256sum "$HOME/Desktop/chromium.desktop" | awk '{print $1}')" 2>/dev/null || true
+# 3. Tandai shortcut Firefox di Desktop agar langsung terbuka saat diklik tanpa pop-up
+if [ -f "$HOME/Desktop/firefox-esr.desktop" ]; then
+  dbus-launch gio set -t string "$HOME/Desktop/firefox-esr.desktop" metadata::xfce-exe-checksum "$(sha256sum "$HOME/Desktop/firefox-esr.desktop" | awk '{print $1}')" 2>/dev/null || true
 fi
 
 exec "$@"
