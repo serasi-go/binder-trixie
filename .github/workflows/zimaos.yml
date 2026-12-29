@@ -1,4 +1,4 @@
-name: ZimaOS on Runner (Docker KVM)
+name: ZimaOS on Runner
 
 on:
   workflow_dispatch:
