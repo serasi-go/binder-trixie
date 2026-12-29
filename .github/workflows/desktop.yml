@@ -1,0 +1,44 @@
+name: Debian Trixie Desktop
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: 'Durasi aktif (menit)'
+        required: true
+        default: '60'
+
+jobs:
+  run-desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Tailscale on Runner
+        run: |
+          curl -fsSL https://tailscale.com/install.sh | sh
+          sudo tailscaled --tun=userspace-networking > /dev/null 2>&1 &
+          sleep 3
+          sudo tailscale up --ssh --hostname=runner
+
+      - name: Run Debian Trixie Desktop (noVNC + Xfce + Chromium)
+        run: |
+          docker run -d --name trixie-desktop \
+            --shm-size=2g \
+            -p 6080:6080 \
+            -p 3000:3000 \
+            debian:trixie-slim bash -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update && apt-get install -y --no-install-recommends \
+                ca-certificates curl dbus-x11 chromium htop nano \
+                novnc websockify tigervnc-standalone-server xfce4 xfce4-terminal && \
+              mkdir -p /etc/chromium.d && \
+              echo "export CHROMIUM_FLAGS=\"\$CHROMIUM_FLAGS --no-sandbox --disable-dev-shm-usage\"" > /etc/chromium.d/default-flags && \
+              vncserver :1 -geometry 1366x768 -depth 24 -SecurityTypes None && \
+              websockify --web=/usr/share/novnc/ 6080 localhost:5901
+            '
+
+      - name: Keep session alive
+        run: |
+          echo "Desktop siap diakses via Tailscale IP pada port 6080 (http://<IP-TAILSCALE>:6080/vnc.html)"
+          sleep $(( ${{ github.event.inputs.duration_minutes }} * 60 ))
