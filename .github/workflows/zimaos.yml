@@ -37,8 +37,8 @@ jobs:
             --name zima \
             --dns 1.1.1.1 \
             --dns 8.8.8.8 \
-            -p 8080:80 \
-            -p 8006:8006 \
+            -p 127.0.0.1:8080:80 \
+            -p 127.0.0.1:8006:8006 \
             --device=/dev/kvm \
             --device=/dev/net/tun \
             --cap-add NET_ADMIN \
@@ -48,6 +48,11 @@ jobs:
             -v "${PWD}/zima:/storage" \
             --stop-timeout 120 \
             docker.io/dockurr/zima
+
+          # Teruskan port 8080 & 8006 via Tailscale Serve
+          sudo tailscale serve --bg --tcp=8080 tcp://127.0.0.1:8080
+          sudo tailscale serve --bg --tcp=8006 tcp://127.0.0.1:8006
+          
 
           TS_IP=$(tailscale ip -4)
           echo "=========================================================="
