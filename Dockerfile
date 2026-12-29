@@ -20,9 +20,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tigervnc-standalone-server xfce4 xfce4-terminal && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# 2C. Install Browser Midori (super ringan ~15 MB, tanpa sandbox error)
+# 2C. Install Firefox ESR secara terpisah dari Xfce
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    midori && \
+    firefox-esr && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # 3. Salin Node.js v22 & npm langsung
@@ -39,10 +39,10 @@ RUN python3 -m venv /opt/venv && \
     jupyterhub jupyterlab jupyter-remote-desktop-proxy jupyter-server-proxy
 ENV PATH="/opt/venv/bin:${PATH}"
 
-# 6. Pasang alias Tailscale & ikon Midori di layar Desktop
+# 6. Pasang alias Tailscale & ikon Firefox di layar Desktop
 RUN echo 'alias tailscale="tailscale --socket=\$HOME/.tailscale/tailscaled.sock"' >> ${HOME}/.bashrc && \
     mkdir -p ${HOME}/Desktop && \
-    cp /usr/share/applications/*midori*.desktop ${HOME}/Desktop/midori.desktop 2>/dev/null || true && \
+    cp /usr/share/applications/firefox-esr.desktop ${HOME}/Desktop/ && \
     chown -R ${NB_UID}:${NB_UID} ${HOME}/Desktop
 
 # 7. Salin proyek & install Express
