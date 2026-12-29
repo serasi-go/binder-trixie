@@ -1,0 +1,86 @@
+name: LordOS Remote Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      user_password:
+        description: 'Password login untuk user lorduser'
+        required: true
+        default: 'lordos123'
+      duration_minutes:
+        description: 'Durasi aktif maksimal (menit, maks 355)'
+        required: true
+        default: '355'
+
+jobs:
+  run-lordos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Jalankan Container Debian 13 + systemd
+        run: |
+          docker run -d --name lordos \
+            --privileged \
+            --cgroupns=host \
+            -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+            --shm-size=4g \
+            jrei/systemd-debian:13
+
+          sleep 3
+
+      - name: Buat User lorduser & Install LordOS + Tailscale
+        run: |
+          docker exec lordos bash -c '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq && apt-get install -y -qq curl ca-certificates sudo chromium htop nano
+
+            # 1. Buat user lorduser lengkap dengan home & password (wajib untuk login remote desktop)
+            useradd -m -s /bin/bash -G sudo lorduser
+            echo "lorduser:${{ github.event.inputs.user_password }}" | chpasswd
+
+            # 2. Flag Chromium agar jalan di container
+            mkdir -p /etc/chromium.d
+            echo "export CHROMIUM_FLAGS=\"\$CHROMIUM_FLAGS --no-sandbox --disable-dev-shm-usage\"" > /etc/chromium.d/default-flags
+
+            # 3. Install LordOS sesuai perintah kamu
+            LORD_URL="https://lordos.org"
+            curl -fsSL "${LORD_URL}/install.sh" | sh -s -- --remote-desktop --no-extras --user lorduser --yes
+
+            # 4. Install Tailscale di dalam container lordos
+            TS_URL="https://tailscale.com"
+            curl -fsSL "${TS_URL}/install.sh" | sh
+          '
+
+      - name: Nyalakan Tailscale & Tampilkan Info Login
+        run: |
+          docker exec -d lordos tailscaled --tun=userspace-networking
+          sleep 3
+
+          echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
+          docker exec lordos tailscale up --ssh --hostname=lordos
+
+          TS_IP=$(docker exec lordos tailscale ip -4)
+          echo "=========================================================="
+          echo "LORDOS REMOTE DESKTOP SIAP DIAKSES!"
+          echo "Buka di Browser : https://${TS_IP}:5673"
+          echo "Login User      : lorduser"
+          echo "Login Password  : ${{ github.event.inputs.user_password }}"
+          echo "SSH Terminal    : ssh lorduser@${TS_IP} (atau ssh root@${TS_IP})"
+          echo "=========================================================="
+
+      - name: Keep-Alive
+        run: |
+          MAX_MIN="${{ github.event.inputs.duration_minutes }}"
+          i=1
+          while [ "$i" -le "$MAX_MIN" ]; do
+            if docker exec lordos test -f /root/shutdown.txt -o -f /home/lorduser/shutdown.txt 2>/dev/null; then
+              echo "File shutdown.txt ditemukan. Menghentikan runner..."
+              docker exec lordos tailscale down 2>/dev/null || true
+              docker exec lordos tailscale logout 2>/dev/null || true
+              break
+            fi
+            echo "[$i/$MAX_MIN] LordOS running... (Ketik: touch ~/shutdown.txt untuk berhenti)"
+            sleep 60
+            i=$((i + 1))
+          done
