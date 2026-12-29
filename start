@@ -7,8 +7,8 @@ tailscaled --tun=userspace-networking \
   --statedir="$HOME/.tailscale" \
   --socket="$HOME/.tailscale/tailscaled.sock" > "$HOME/.tailscale/tailscaled.log" 2>&1 &
 
-if [ -f "$HOME/Desktop/midori.desktop" ]; then
-  dbus-launch gio set -t string "$HOME/Desktop/midori.desktop" metadata::xfce-exe-checksum "$(sha256sum "$HOME/Desktop/midori.desktop" | awk '{print $1}')" 2>/dev/null || true
+if [ -f "$HOME/Desktop/firefox-esr.desktop" ]; then
+  dbus-launch gio set -t string "$HOME/Desktop/firefox-esr.desktop" metadata::xfce-exe-checksum "$(sha256sum "$HOME/Desktop/firefox-esr.desktop" | awk '{print $1}')" 2>/dev/null || true
 fi
 
 exec "$@"
