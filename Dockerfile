@@ -11,7 +11,7 @@ RUN useradd --create-home --shell /bin/bash --uid ${NB_UID} ${NB_USER}
 
 # 2. Install paket dasar, Desktop Xfce, VNC, Browser Falkon, htop, nano, & Python (Tanpa npm APT)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl gnupg xz-utils dbus-x11 falkon htop nano \
+    ca-certificates curl gnupg xz-utils dbus-x11 chromium htop nano \
     python3 python3-pip python3-venv \
     tigervnc-standalone-server xfce4 xfce4-terminal && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
