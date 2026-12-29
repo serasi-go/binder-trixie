@@ -9,12 +9,17 @@ ENV DEBIAN_FRONTEND=noninteractive
 # 1. Buat user jovyan (Wajib untuk MyBinder)
 RUN useradd --create-home --shell /bin/bash --uid ${NB_UID} ${NB_USER}
 
-# 2. Install paket dasar, Desktop Xfce, VNC, Browser Falkon, htop, nano, & Python (Tanpa npm APT)
+# Tahap 2A: Install Xfce, VNC, & alat dasar dulu
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl gnupg xz-utils dbus-x11 chromium htop nano \
+    ca-certificates curl gnupg xz-utils dbus-x11 htop nano \
     python3 python3-pip python3-venv \
     tigervnc-standalone-server xfce4 xfce4-terminal && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Tahap 2B: Install Chromium secara terpisah agar tidak menumpuk RAM dengan Xfce
+RUN apt-get update && apt-get install -y --no-install-recommends chromium && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+    
     
 # 3. Atur flag default Chromium agar langsung jalan di Docker/MyBinder saat diklik
 RUN mkdir -p /etc/chromium.d && \
