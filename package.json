@@ -1,0 +1,9 @@
+{
+  "name": "debian-trixie-sandbox",
+  "version": "1.0.0",
+  "description": "Sandbox Debian Trixie di MyBinder",
+  "main": "index.js",
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
