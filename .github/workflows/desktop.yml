@@ -26,7 +26,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends \
+          apt-get install -y -qq \
             xfce4 xfce4-terminal dbus-x11 chromium \
             tigervnc-standalone-server tigervnc-common \
             novnc websockify procps net-tools curl ca-certificates \
