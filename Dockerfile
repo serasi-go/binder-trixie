@@ -9,33 +9,36 @@ ENV DEBIAN_FRONTEND=noninteractive
 # 1. Buat user jovyan (Wajib untuk MyBinder)
 RUN useradd --create-home --shell /bin/bash --uid ${NB_UID} ${NB_USER}
 
-# 2. Install paket dasar, Desktop Xfce, VNC, Browser Falkon, htop, nano, Node.js, & Python
+# 2. Install paket dasar, Desktop Xfce, VNC, Browser Falkon, htop, nano, & Python (Tanpa npm APT)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates curl gnupg dbus-x11 falkon htop nano nodejs npm \
+    ca-certificates curl gnupg xz-utils dbus-x11 falkon htop nano \
     python3 python3-pip python3-venv \
     tigervnc-standalone-server xfce4 xfce4-terminal && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# 3. Install Tailscale resmi (berjalan sebagai root saat build)
-# Catatan: Pastikan URL di bawah berakhiran /install.sh
+# 3. Install Node.js v22 LTS resmi secara langsung (menghindari 600+ paket pecahan npm di Debian)
+RUN NODE_URL="https://nodejs.org" && \
+    curl -fsSL "${NODE_URL}/node-v22.14.0-linux-x64.tar.xz" | tar -xJ -C /usr/local --strip-components=1
+
+# 4. Install Tailscale resmi (berjalan sebagai root saat build)
 RUN TS_URL="https://tailscale.com" && curl -fsSL "${TS_URL}/install.sh" | sh && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# 4. Install JupyterLab & ekstensi Desktop/Server Proxy
+# 5. Install JupyterLab & ekstensi Desktop/Server Proxy
 RUN python3 -m venv /opt/venv && \
     /opt/venv/bin/pip install --no-cache-dir \
     jupyterhub jupyterlab jupyter-remote-desktop-proxy jupyter-server-proxy
 ENV PATH="/opt/venv/bin:${PATH}"
 
-# 5. Buat shortcut perintah 'tailscale' agar tidak perlu ketik --socket berulang kali
+# 6. Buat shortcut perintah 'tailscale' agar tidak perlu ketik --socket berulang kali
 RUN echo 'alias tailscale="tailscale --socket=\$HOME/.tailscale/tailscaled.sock"' >> ${HOME}/.bashrc
 
-# 6. Salin proyek, install Express, & beri izin eksekusi ke file start
+# 7. Salin proyek, install Express, & beri izin eksekusi ke file start
 WORKDIR ${HOME}
 COPY --chown=${NB_UID}:${NB_UID} . ${HOME}/
 RUN npm install && chmod +x ${HOME}/start
 
-# 7. Kembali ke user jovyan (Syarat wajib keamanan MyBinder)
+# 8. Kembali ke user jovyan (Syarat wajib keamanan MyBinder)
 USER ${NB_USER}
 
 ENTRYPOINT ["/home/jovyan/start"]
