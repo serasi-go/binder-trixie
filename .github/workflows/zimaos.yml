@@ -28,20 +28,23 @@ jobs:
 
       - name: Jalankan ZimaOS Container (dockurr/zima)
         run: |
-          mkdir -p ~/zima-storage
 
-          # Jalankan ZimaOS dengan 8 GB RAM, 4 CPU, & disk 32 GB
-          docker run -d --name zimaos \
+          docker rm -f zima 2>/dev/null || true
+          docker run -d \
+            --name zima \
+            --dns 1.1.1.1 \
+            --dns 8.8.8.8 \
+            -p 127.0.0.1:8080:80 \
+            -p 127.0.0.1:8006:8006 \
             --device=/dev/kvm \
             --device=/dev/net/tun \
             --cap-add NET_ADMIN \
             -e RAM_SIZE="8G" \
-            -e CPU_CORES="4" \
+            -e CPU_CORES="2" \
             -e DISK_SIZE="32G" \
-            -p 8080:80 \
-            -p 8006:8006 \
-            -v "$HOME/zima-storage:/storage" \
-            dockurr/zima
+            -v "${PWD}/zima:/storage" \
+            --stop-timeout 120 \
+            docker.io/dockurr/zima
 
           # Teruskan port 8080 (ZimaOS) & 8006 (Konsol Booting) via Tailscale Serve
           sudo tailscale serve --bg --tcp=8080 tcp://127.0.0.1:8080
