@@ -92,7 +92,7 @@ jobs:
           MAX_MIN="${{ github.event.inputs.duration_minutes }}"
           i=1
           while [ "$i" -le "$MAX_MIN" ]; do
-            if [ -f "$HOME/shutdown.txt" ] || [ -f "/tmp/shutdown.txt" ] || sudo test -f /root/shutdown.txt; then
+            if [ -f "/root/shutdown.txt" ] || [ -f "$HOME/shutdown.txt" ]; then
               echo "File shutdown.txt ditemukan. Menghentikan SERVICE RUNNER..."
               tailscale down 2>/dev/null || true
               tailscale logout 2>/dev/null || true
