@@ -1,44 +1,103 @@
-name: Debian Trixie Desktop
+name: Debian 13 Trixie Desktop
+
 on:
   workflow_dispatch:
     inputs:
-      duration_minutes:
-        description: 'Durasi aktif (menit)'
+      vnc_password:
+        description: 'Password VNC (minimal 6 karakter)'
         required: true
-        default: '60'
+        default: 'debian123'
+      duration_minutes:
+        description: 'Durasi aktif maksimal (menit, maks 355)'
+        required: true
+        default: '355'
 
 jobs:
-  run-desktop:
+  debian-novnc:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
+    container:
+      image: debian:trixie
+      options: --shm-size=2g --privileged
+
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Tailscale on Runner
+      - name: Instal Desktop XFCE, Chromium, Docker, noVNC, & Tailscale
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          curl -fsSL https://tailscale.com/install.sh | sh
-          sudo tailscaled --tun=userspace-networking > /dev/null 2>&1 &
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends \
+            xfce4 xfce4-terminal dbus-x11 chromium \
+            tigervnc-standalone-server tigervnc-common \
+            novnc websockify procps net-tools curl ca-certificates \
+            htop nano iptables fuse-overlayfs docker.io docker-compose
+          apt-get clean && rm -rf /var/lib/apt/lists/*
+
+          # Atur flag Chromium agar langsung jalan di container tanpa error sandbox
+          mkdir -p /etc/chromium.d
+          echo 'export CHROMIUM_FLAGS="$CHROMIUM_FLAGS --no-sandbox --disable-dev-shm-usage"' > /etc/chromium.d/default-flags
+
+          # Instal Tailscale menggunakan skrip resmi
+          TS_URL="https://tailscale.com"
+          curl -fsSL "${TS_URL}/install.sh" | sh
+
+      - name: Konfigurasi Desktop, Shortcut Chromium, & Server VNC (Port 5901)
+        run: |
+          # Pasang ikon Chromium di layar Desktop Xfce
+          mkdir -p "$HOME/Desktop"
+          cp /usr/share/applications/chromium.desktop "$HOME/Desktop/"
+          chmod +x "$HOME/Desktop/chromium.desktop"
+
+          # Konfigurasi password & startup VNC
+          mkdir -p "$HOME/.config/tigervnc"
+          echo "${{ github.event.inputs.vnc_password }}" | vncpasswd -f > "$HOME/.config/tigervnc/passwd"
+          chmod 600 "$HOME/.config/tigervnc/passwd"
+
+          cat << 'EOF' > "$HOME/.config/tigervnc/xstartup"
+          #!/bin/sh
+          unset SESSION_MANAGER
+          unset DBUS_SESSION_BUS_ADDRESS
+          exec startxfce4
+          EOF
+          chmod +x "$HOME/.config/tigervnc/xstartup"
+
+          vncserver :1 -geometry 1280x720 -depth 24 -localhost no
+
+      - name: Jalankan Docker, noVNC, Tailscale, & Keep-Alive
+        run: |
+          # 1. Jalankan Docker daemon di latar belakang
+          nohup dockerd --storage-driver=vfs > /tmp/dockerd.log 2>&1 &
           sleep 3
-          sudo tailscale up --ssh --hostname=runner
 
-      - name: Run Debian Trixie Desktop (noVNC + Xfce + Chromium)
-        run: |
-          docker run -d --name trixie-desktop \
-            --shm-size=2g \
-            -p 6080:6080 \
-            -p 3000:3000 \
-            debian:trixie-slim bash -c '
-              export DEBIAN_FRONTEND=noninteractive
-              apt-get update && apt-get install -y --no-install-recommends \
-                ca-certificates curl dbus-x11 chromium htop nano \
-                novnc websockify tigervnc-standalone-server xfce4 xfce4-terminal && \
-              mkdir -p /etc/chromium.d && \
-              echo "export CHROMIUM_FLAGS=\"\$CHROMIUM_FLAGS --no-sandbox --disable-dev-shm-usage\"" > /etc/chromium.d/default-flags && \
-              vncserver :1 -geometry 1366x768 -depth 24 -SecurityTypes None && \
-              websockify --web=/usr/share/novnc/ 6080 localhost:5901
-            '
+          # 2. Jalankan noVNC di port 6080
+          nohup websockify --web=/usr/share/novnc/ 6080 localhost:5901 > /tmp/novnc.log 2>&1 &
 
-      - name: Keep session alive
-        run: |
-          echo "Desktop siap diakses via Tailscale IP pada port 6080 (http://<IP-TAILSCALE>:6080/vnc.html)"
-          sleep $(( ${{ github.event.inputs.duration_minutes }} * 60 ))
+          # 3. Jalankan daemon Tailscale dalam mode userspace
+          nohup tailscaled --tun=userspace-networking > /tmp/tailscaled.log 2>&1 &
+          sleep 3
+
+          # 4. Mulai koneksi Tailscale (akan mencetak URL login di log)
+          echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
+          tailscale up --ssh --hostname=debian
+
+          # 5. Tampilkan alamat IP Tailscale lengkap dengan port noVNC
+          TS_IP=$(tailscale ip -4)
+          echo "=========================================================="
+          echo "DEBIAN noVNC SIAP DIAKSES DI BROWSER:"
+          echo "http://${TS_IP}:6080/vnc.html"
+          echo "=========================================================="
+
+          # 6. Keep-Alive dengan pengecekan ~/shutdown.txt setiap menit
+          MAX_MIN="${{ github.event.inputs.duration_minutes }}"
+          i=1
+          while [ "$i" -le "$MAX_MIN" ]; do
+            if [ -f "/root/shutdown.txt" ] || [ -f "$HOME/shutdown.txt" ]; then
+              echo "File shutdown.txt ditemukan. Menghentikan SERVICE RUNNER..."
+              tailscale down 2>/dev/null || true
+              tailscale logout 2>/dev/null || true
+              break
+            fi
+            echo "[$i/$MAX_MIN] Server running... (Ketik: touch ~/shutdown.txt untuk berhenti)"
+            sleep 60
+            i=$((i + 1))
+          done
