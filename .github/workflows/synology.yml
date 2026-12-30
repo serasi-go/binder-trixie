@@ -1,0 +1,71 @@
+name: Synology on Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: 'Durasi (menit, maks 355)'
+        required: true
+        default: '355'
+
+jobs:
+  run-synology:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Bersihkan Disk Runner (Bebaskan ~15 GB Ruang)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+
+      - name: Start Tailscale di Host Runner
+        run: |
+          TS_URL="https://tailscale.com"
+          curl -fsSL "${TS_URL}/install.sh" | sh
+          sudo tailscaled > /tmp/tailscaled.log 2>&1 &
+          sleep 3
+          echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
+          sudo tailscale up --ssh --hostname=synology-dsm
+
+      - name: Jalankan Synology Container (ghcr.io/vdsm/virtual-dsm)
+        run: |
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm
+          
+          sudo docker run -d \
+            --name dsm \
+            -p 5000:5000 \
+            -p 6690:6690 \
+            --device=/dev/kvm \
+            --device=/dev/net/tun \
+            --cap-add NET_ADMIN \
+            -e RAM_SIZE="8G" \
+            -e CPU_CORES="4" \
+            -e DISK_SIZE="40G" \
+            -v "${PWD}/dsm:/storage" \
+            --stop-timeout 120 \
+            ghcr.io/vdsm/virtual-dsm
+
+          TS_IP=$(tailscale ip -4)
+          echo "=========================================================="
+          echo "SYNOLOGY SEDANG MENYIAPKAN SISTEM (~2-5 MENIT)!"
+          echo "Dashboard Web Synology : http://${TS_IP}:5000"
+          echo "Port Sinkronisasi Drive: ${TS_IP}:6690"
+          echo "=========================================================="
+
+      - name: Keep-Alive
+        run: |
+          MAX_MIN="${{ github.event.inputs.duration_minutes }}"
+          i=1
+          while [ "$i" -le "$MAX_MIN" ]; do
+            if [ -f "$HOME/shutdown.txt" ] || [ -f "/tmp/shutdown.txt" ] || sudo test -f /root/shutdown.txt; then
+              echo "File shutdown.txt ditemukan. Menghentikan container & Tailscale..."
+              sudo docker stop dsm 2>/dev/null || true
+              sudo tailscale down 2>/dev/null || true
+              sudo tailscale logout 2>/dev/null || true
+              break
+            fi
+            echo "[$i/$MAX_MIN] Synology running... (Ketik: touch ~/shutdown.txt di SSH runner untuk berhenti)"
+            sleep 60
+            i=$((i + 1))
+          done
