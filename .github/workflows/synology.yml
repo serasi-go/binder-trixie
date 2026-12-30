@@ -26,7 +26,7 @@ jobs:
           sudo tailscaled > /tmp/tailscaled.log 2>&1 &
           sleep 3
           echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
-          sudo tailscale up --ssh --hostname=synology-dsm
+          sudo tailscale up --ssh --hostname=synology
 
       - name: Jalankan Synology Container (ghcr.io/vdsm/virtual-dsm)
         run: |
