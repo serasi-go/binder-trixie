@@ -1,0 +1,102 @@
+name: Synology on Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: 'Durasi (menit, maks 355)'
+        required: true
+        default: '355'
+
+jobs:
+  run-synology:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Bersihkan Disk Runner (Bebaskan ~15 GB Ruang)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+
+      - name: Mount Backblaze B2 (hypermon) & Siapkan Samba Share
+        env:
+          RCLONE_CONFIG_B2_TYPE: b2
+          RCLONE_CONFIG_B2_ACCOUNT: ${{ secrets.B2_ACCOUNT_ID }}
+          RCLONE_CONFIG_B2_KEY: ${{ secrets.B2_APP_KEY }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone fuse3 samba
+
+          sudo sed -i 's/#user_allow_other/user_allow_other/' /etc/fuse.conf
+          mkdir -p "$HOME/b2mount"
+
+          # Mount bucket hypermon dari Backblaze B2
+          rclone mount b2:hypermon "$HOME/b2mount" \
+            --allow-other \
+            --vfs-cache-mode full \
+            --vfs-cache-max-size 8G \
+            --dir-cache-time 5m \
+            --daemon
+
+          sleep 3
+          echo "=== Isi Bucket hypermon ==="
+          ls -la "$HOME/b2mount"
+
+          # Konfigurasi Samba agar bisa di-mount oleh Synology DSM
+          sudo tee -a /etc/samba/smb.conf > /dev/null << EOF
+
+          [b2share]
+             path = $HOME/b2mount
+             browseable = yes
+             read only = no
+             valid users = runner
+             force user = runner
+             create mask = 0777
+             directory mask = 0777
+          EOF
+
+          # Set password SMB otomatis (user: runner, pass: synology123)
+          printf "synology123\nsynology123\n" | sudo smbpasswd -a -s runner
+          sudo systemctl restart smbd
+
+      - name: Start Tailscale di Host Runner
+        run: |
+          TS_URL="https://tailscale.com"
+          curl -fsSL "${TS_URL}/install.sh" | sh
+          sudo tailscaled > /tmp/tailscaled.log 2>&1 &
+          sleep 3
+          echo "=== SILAKAN KLIK LINK LOGIN TAILSCALE DI BAWAH INI ==="
+          sudo tailscale up --ssh --hostname=synology
+
+      - name: Jalankan Synology Container (ghcr.io/vdsm/virtual-dsm)
+        run: |
+          [ -e /dev/kvm ] && sudo chmod 666 /dev/kvm
+ 
+
+          TS_IP=$(tailscale ip -4)
+          echo "=========================================================="
+          echo "SYNOLOGY SEDANG MENYIAPKAN SISTEM (~2-5 MENIT)!"
+          echo "Dashboard Web Synology : http://${TS_IP}:5000"
+          echo "Port Sinkronisasi Drive: ${TS_IP}:6690"
+          echo "Alamat SMB di DSM      : \\\\172.17.0.1\\b2share"
+          echo "User / Pass SMB        : runner / synology123"
+          echo "=========================================================="
+
+      - name: Keep-Alive
+        run: |
+          MAX_MIN="${{ github.event.inputs.duration_minutes }}"
+          i=1
+          while [ "$i" -le "$MAX_MIN" ]; do
+            if [ -f "$HOME/shutdown.txt" ] || [ -f "/tmp/shutdown.txt" ] || sudo test -f /root/shutdown.txt; then
+              echo "File shutdown.txt ditemukan. Menghentikan container & Tailscale..."
+              sudo docker stop dsm 2>/dev/null || true
+              fusermount3 -u "$HOME/b2mount" 2>/dev/null || true
+              sudo tailscale down 2>/dev/null || true
+              sudo tailscale logout 2>/dev/null || true
+              break
+            fi
+            echo "[$i/$MAX_MIN] Synology running... (Ketik: touch ~/shutdown.txt di SSH runner untuk berhenti)"
+            sleep 60
+            i=$((i + 1))
+          done
