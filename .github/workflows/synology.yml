@@ -1,4 +1,4 @@
-name: Debian-Synology
+name: Ubuntu Synology
 
 on:
   workflow_dispatch:
