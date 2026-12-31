@@ -1,5 +1,4 @@
-name: Synology with Samba B2
-
+name: Synology - Backbalaze B2
 on:
   workflow_dispatch:
     inputs:
