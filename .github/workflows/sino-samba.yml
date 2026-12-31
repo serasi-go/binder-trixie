@@ -1,4 +1,4 @@
-name: Samba on Runner
+name: Debian-Samba
 
 on:
   workflow_dispatch:
