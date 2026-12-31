@@ -1,4 +1,4 @@
-name: Synology on Runner
+name: Samba on Runner
 
 on:
   workflow_dispatch:
