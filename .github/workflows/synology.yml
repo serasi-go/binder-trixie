@@ -1,4 +1,4 @@
-name: Synology on Runner
+name: Debian-Synology
 
 on:
   workflow_dispatch:
